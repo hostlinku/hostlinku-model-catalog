@@ -1,7 +1,9 @@
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const apiBase = 'https://api.hostlinku.com/api/public';
-const modes = ['dedicated', 'performance'];
+const modes = ['performance', 'priority', 'serverless'];
+const modeAliases = new Map([['dedicated', 'priority']]);
 const capabilityAliases = new Map([
   ['tool-calling', 'function_calling'],
   ['function-calling', 'function_calling'],
@@ -10,13 +12,14 @@ const capabilityAliases = new Map([
 
 const help = `Hostlinku Model Catalog
 
-Compare live Hostlinku model pricing and capabilities across Dedicated (direct GPU)
-and Performance routes without an API key.
+Compare live Hostlinku model pricing and capabilities across Performance, Priority,
+and Serverless routes without an API key.
 
 Usage: node catalog.mjs [options]
 
   --name TEXT              Match a model ID or display name (case-insensitive)
-  --mode MODE              dedicated or performance (default: all)
+  --mode MODE              performance, priority, or serverless (default: all)
+                           dedicated is accepted as an alias for priority
   --capability CAPABILITY  Match a capability such as vision, reasoning, function_calling
                            Repeat to require multiple capabilities
   --tiers                  Include input-token pricing tiers
@@ -27,6 +30,16 @@ Usage: node catalog.mjs [options]
 function normalizeCapability(cap) {
   const normalized = cap.trim().toLowerCase();
   return capabilityAliases.get(normalized) ?? normalized;
+}
+
+function normalizeMode(mode) {
+  if (mode === undefined) return undefined;
+  const normalized = modeAliases.get(mode) ?? mode;
+  if (!modes.includes(normalized)) {
+    const supportedModes = [...modes, ...modeAliases.keys()];
+    throw new Error(`--mode must be one of: ${supportedModes.join(', ')}`);
+  }
+  return normalized;
 }
 
 async function fetchJson(url) {
@@ -168,15 +181,13 @@ async function main() {
     console.log(help);
     return;
   }
-  if (options.mode !== undefined && !modes.includes(options.mode)) {
-    throw new Error(`--mode must be one of: ${modes.join(', ')}`);
-  }
+  const mode = normalizeMode(options.mode);
   if (options.capability?.some((cap) => !cap.trim())) {
     throw new Error('--capability cannot be empty');
   }
 
   const [models, pricing] = await Promise.all([fetchAllModels(), fetchPricing()]);
-  const rows = catalogRows(models, pricing.byModelId, options);
+  const rows = catalogRows(models, pricing.byModelId, { ...options, mode });
 
   if (options.json) {
     console.log(JSON.stringify({ currency: pricing.currency, unit: pricing.unit, rows }, null, 2));
@@ -185,7 +196,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(`Hostlinku Model Catalog: ${error.message}`);
-  process.exitCode = 1;
-});
+export { catalogRows, normalizeMode };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(`Hostlinku Model Catalog: ${error.message}`);
+    process.exitCode = 1;
+  });
+}
