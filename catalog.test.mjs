@@ -13,7 +13,7 @@ const performanceModel = {
   capabilities: ['vision', 'function_calling'],
 };
 const priorityModel = {
-  id: 'deepseek-v4-1-flash-hyper',
+  id: 'deepseek-v4-1-flash-hyper-fast',
   displayName: 'DeepSeek-V4.1-Flash Hyper Fast (1214)',
   vendor: 'DeepSeek',
   serviceModes: ['priority'],
@@ -40,7 +40,7 @@ const pricingByModelId = new Map([
       serverless: null,
     },
   }],
-  ['deepseek-v4-1-flash-hyper', {
+  ['deepseek-v4-1-flash-hyper-fast', {
     official: { input: 0.42, output: 1.65, cacheRead: 0.0083 },
     modes: {
       performance: null,
@@ -129,7 +129,7 @@ test('supports Performance, Priority, and Serverless rows and mode filters', () 
 
   for (const [mode, id] of [
     ['performance', 'claude-haiku-5-5'],
-    ['priority', 'deepseek-v4-1-flash-hyper'],
+    ['priority', 'deepseek-v4-1-flash-hyper-fast'],
     ['serverless', 'serverless-example'],
   ]) {
     const filtered = catalogRows(models, pricingByModelId, { mode });
